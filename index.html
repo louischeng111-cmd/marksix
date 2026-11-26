@@ -3259,7 +3259,17 @@
         terms.sort(function (a, b) { return a.ms - b.ms; });
         var cur = terms[0];
         for (i = 0; i < terms.length; i++) { if (terms[i].ms <= qMs) cur = terms[i]; else break; }
-        var yuanIdx = Math.min(2, Math.floor((qMs - cur.ms) / 86400000 / 5)); // 拆補法：交節後第 0–4 日上元、5–9 日中元、10 日起下元
+        // 拆補法（符頭定元）：搵查詢日所屬五天組嘅組頭（最近一個甲/己日 ≤ 查詢日），
+        // 睇組頭地支：子午卯酉→上元、寅申巳亥→中元、辰戌丑未→下元。唔再用「交節後日數/5」。
+        var futou = null;
+        for (var fd = 0; fd < 5; fd++) {
+          var fdt = new Date(Date.UTC(y, m - 1, d - fd));
+          var fp = dayPillar(fdt.getUTCFullYear(), fdt.getUTCMonth() + 1, fdt.getUTCDate());
+          if (fp.stem === 0 || fp.stem === 5) { futou = { y: fdt.getUTCFullYear(), m: fdt.getUTCMonth() + 1, d: fdt.getUTCDate(), stem: fp.stem, branch: fp.branch }; break; }
+        }
+        var futouBranch = BRANCHES[futou.branch];
+        var yuanIdx = (futouBranch === "子" || futouBranch === "午" || futouBranch === "卯" || futouBranch === "酉") ? 0
+          : (futouBranch === "寅" || futouBranch === "申" || futouBranch === "巳" || futouBranch === "亥") ? 1 : 2;
         var yang = !!QM_TERM_YANG[cur.name], ju = QM_TERM_JU[cur.name][yuanIdx];
         var dayP = dayPillar(y, m, d);
         var hb = Math.floor(((hr + 1) % 24) / 2);
@@ -3280,7 +3290,8 @@
         var ruiPal = 2; QM_RING.forEach(function (p) { if (stars[p] === "天芮") ruiPal = p; });
         heaven[5] = heaven[ruiPal]; // 天禽寄天芮同行，天盤干跟天芮
         var posInXun = (((hb - xunBranch) % 12) + 12) % 12; // 時支喺本旬入面嘅序（0 起）
-        var zhiShiPal = QM_RING[(((QM_RING.indexOf(ringXun) + (yang ? posInXun : -posInXun)) % 8) + 8) % 8]; // 值使門由旬首宮起，陽順陰逆數到時支落宮
+        var zhiShiSteps = posInXun > 0 ? posInXun - 1 : 0; // 值使行宮步數 = 旬中序數-1；旬首時辰 pos=0 嗰陣唔郁（舊版多計一格）
+        var zhiShiPal = QM_RING[(((QM_RING.indexOf(ringXun) + (yang ? zhiShiSteps : -zhiShiSteps)) % 8) + 8) % 8]; // 值使門由旬首宮起，陽順陰逆數到時支落宮
         var doors = rotateRing(QM_DOOR, QM_RING.indexOf(zhiShiPal) - QM_RING.indexOf(ringXun));
         var gods = {}, gi;
         for (gi = 0; gi < 8; gi++) gods[QM_RING[(((QM_RING.indexOf(pHour) + (yang ? gi : -gi)) % 8) + 8) % 8]] = QM_GODS[gi]; // 八神：值符神坐值符落宮，陽遁順布、陰遁逆布
