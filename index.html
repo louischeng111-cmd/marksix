@@ -3290,8 +3290,11 @@
         var ruiPal = 2; QM_RING.forEach(function (p) { if (stars[p] === "天芮") ruiPal = p; });
         heaven[5] = heaven[ruiPal]; // 天禽寄天芮同行，天盤干跟天芮
         var posInXun = (((hb - xunBranch) % 12) + 12) % 12; // 時支喺本旬入面嘅序（0 起）
-        var zhiShiSteps = posInXun > 0 ? posInXun - 1 : 0; // 值使行宮步數 = 旬中序數-1；旬首時辰 pos=0 嗰陣唔郁（舊版多計一格）
-        var zhiShiPal = QM_RING[(((QM_RING.indexOf(ringXun) + (yang ? zhiShiSteps : -zhiShiSteps)) % 8) + 8) % 8]; // 值使門由旬首宮起，陽順陰逆數到時支落宮
+        // 值使行宮：由旬首儀之地盤宮（pXun）起，按宮數 1-9 陽順陰逆，逐時辰數 posInXun 步；中五計一步
+        var zhiShiNum = yang
+          ? (((pXun - 1 + posInXun) % 9) + 9) % 9 + 1   // 陽遁：1→2→…→9→1
+          : (((pXun - 1 - posInXun) % 9) + 9) % 9 + 1;  // 陰遁：1→9→8→…→2→1
+        var zhiShiPal = zhiShiNum === 5 ? 2 : zhiShiNum; // 落中五寄坤二宮（沿用本程式寄宮慣例）
         var doors = rotateRing(QM_DOOR, QM_RING.indexOf(zhiShiPal) - QM_RING.indexOf(ringXun));
         var gods = {}, gi;
         for (gi = 0; gi < 8; gi++) gods[QM_RING[(((QM_RING.indexOf(pHour) + (yang ? gi : -gi)) % 8) + 8) % 8]] = QM_GODS[gi]; // 八神：值符神坐值符落宮，陽遁順布、陰遁逆布
