@@ -3208,6 +3208,8 @@
           " 屬" + fav[0] + "，該組號碼由小到大排，按你揀嘅數量攞最前嗰啲（單式／複式 6／7／8 個；膽拖就膽數 ＋ 你揀嘅腳數，最多 12 隻腳）。攞嘅數量多過首選嗰組嗰陣，會依次用次選「" + fav[1] + "」、三選「" + fav[2] + "」嘅號碼補足。強弱同喜用係簡化推算（只數八個字表面五行，冇計藏干、合化同節氣令），唔同師傅可以有唔同喜用，號碼亦唔會因此變得更易中。";
         $("bz-out").classList.remove("hidden");
         renderBet("bz", BZ, BZ_POOL);
+        if (typeof CB !== "undefined") runCombo(); // 排八字即同步合參：合參唔再等撳「合參出號」先更新
+        if (typeof DC !== "undefined") runDrawCombo(); // 排八字即同步三合出身八字（載入嗰下合參／三合未初始化，跳過，等佢哋自己初始化）
       }
       $("bz-go").addEventListener("click", runBazi);
       runBazi();
