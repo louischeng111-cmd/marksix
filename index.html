@@ -3397,6 +3397,7 @@
         $("qm-rule").innerHTML = "取號規則：吉門優先次序 <strong>生門 → 開門 → 休門</strong>；每宮以宮位數為基數，+9 遞增（例如八宮：8、17、26、35、44），攞晒 1–49 內嘅號碼，逐宮補足，再由小到大排，按你揀嘅數量攞最前嗰啲（單式／複式 6／7／8 個；膽拖就膽數 ＋ 你揀嘅腳數，最多 12 隻腳）。攞嘅數量多過吉門宮號碼嗰陣，會按其餘門嘅吉凶次序（半吉門 → 凶門）逐宮補足。金框係吉門落宮。盤面按真節氣、拆補法三元同旬首正法起局，解讀屬坊間奇門通說；號碼純屬趣味推演 — 奇門盤點轉，攪珠機都唔會跟住轉。";
         $("qm-out").classList.remove("hidden");
         renderBet("qm", QM, QM_POOL);
+        if (typeof CB !== "undefined") runCombo(); // 起盤即同步合參：合參唔再等撳「合參出號」先更新（載入嗰下合參未初始化，跳過，等佢自己初始化）
       }
       qmSetNow();
       $("qm-now").addEventListener("click", function () { qmSetNow(); runQimen(); });
