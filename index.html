@@ -4122,6 +4122,78 @@
         function save() {
           try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 私密模式等情況：今次 session 照用，唔儲存 */ }
         }
+        /* ---- 自動對獎：有對應攪珠結果先計；計到正確派彩而且同記錄唔同先修正＋儲存，其餘情況成筆唔郁 ---- */
+        function drawForRecord(r) { // 有期號就用嗰期；冇期號就用日期唔早過記錄日期嘅最早一期；搵唔到（未開獎／對唔到）回傳 null
+          if (typeof DRAWS === "undefined" || !DRAWS || !DRAWS.length) return null;
+          var i, d;
+          if (r.id) {
+            for (i = 0; i < DRAWS.length; i++) if (DRAWS[i].id === r.id) return DRAWS[i];
+            return null;
+          }
+          if (!r.date) return null;
+          var best = null;
+          for (i = 0; i < DRAWS.length; i++) {
+            d = DRAWS[i];
+            if (d.date >= r.date && (!best || d.date < best.date)) best = d;
+          }
+          return best;
+        }
+        function recordPrize(r, d) { // 用對獎分頁同一套計法（ckTierIdx 逐注列舉＋固定獎金／PAYOUTS 浮動派彩）計成筆總派彩；分唔到半／全注、或者中咗浮動獎但金額未有記錄 → 回傳 null（唔好估，成筆唔郁）
+          var totalBets = 0, i, b;
+          for (i = 0; i < r.bets.length; i++) {
+            b = r.bets[i];
+            totalBets += b.bankers.length > 0 ? comb(b.nums.length - b.bankers.length, 6 - b.bankers.length) : comb(b.nums.length, 6);
+          }
+          if (totalBets <= 0 || r.stake % totalBets !== 0) return null; // 投注額除唔盡注數 → 分唔到半／全注，唔郁
+          var unit = r.stake / totalBets, half;
+          if (unit === 10) half = false;
+          else if (unit === 5) {
+            var allSingle = true;
+            for (i = 0; i < r.bets.length; i++) if (r.bets[i].bankers.length > 0 || r.bets[i].nums.length !== 6) { allSingle = false; break; }
+            if (allSingle) return null; // 單式唔設半注：$5 一注唔成立，唔估
+            half = true;
+          } else return null;
+          var uf = half ? 0.5 : 1;
+          var counts = [0, 0, 0, 0, 0, 0, 0];
+          function addTicket(t) { var ti = ckTierIdx(t, d); if (ti >= 0) counts[ti]++; }
+          r.bets.forEach(function (bt) {
+            if (bt.bankers.length > 0) {
+              var legs = bt.nums.filter(function (n) { return bt.bankers.indexOf(n) < 0; });
+              var needL = 6 - bt.bankers.length;
+              (function rec(start, chosen) {
+                if (chosen.length === needL) { addTicket(bt.bankers.concat(chosen)); return; }
+                for (var j = start; j < legs.length; j++) { chosen.push(legs[j]); rec(j + 1, chosen); chosen.pop(); }
+              })(0, []);
+            } else {
+              (function rec2(start, chosen) {
+                if (chosen.length === 6) { addTicket(chosen.slice()); return; }
+                for (var j = start; j < bt.nums.length; j++) { chosen.push(bt.nums[j]); rec2(j + 1, chosen); chosen.pop(); }
+              })(0, []);
+            }
+          });
+          var p = typeof PAYOUTS !== "undefined" && PAYOUTS ? PAYOUTS[d.id] : null;
+          var total = 0;
+          for (i = 0; i < 7; i++) {
+            if (!counts[i]) continue;
+            var up;
+            if (i < 3) { if (!p || !p[i][0]) return null; up = p[i][1] * uf; } // 浮動派彩未有記錄 → 唔估，成筆唔郁
+            else up = FIXED_PRIZES[i - 3] * uf;
+            total += counts[i] * up;
+          }
+          return Math.round(total);
+        }
+        function autoCheckFund() { // 逐筆對獎：有結果＋計到先至修正，改咗先儲存返
+          if (typeof ckTierIdx !== "function" || typeof comb !== "function" || typeof FIXED_PRIZES === "undefined") return;
+          var changed = false;
+          state.records.forEach(function (r) {
+            if (!r.bets || !r.bets.length) return;
+            var d = drawForRecord(r);
+            if (!d) return; // 未開獎／對唔到嗰期 → 原封不動
+            var prize = recordPrize(r, d);
+            if (prize !== null && prize !== r.prize) { r.prize = prize; changed = true; }
+          });
+          if (changed) save();
+        }
         function parseFundNums(text) {
           // 一行一注：優先認「複製呢組」格式（同對獎分頁共用 parseComboText），認唔到就當純號碼 —
           // 6 個＝單式、多過 6 個＝複式。回傳 { bets:[{nums, nb}] } 或 { error:"…" }。
@@ -4230,9 +4302,12 @@
           return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
         }
         load();
+        autoCheckFund(); // 一開頁就自動對獎修正（有結果＋計到先郁，其餘原封不動）
         $("fund-principal").value = state.principal;
         $("fund-date").value = todayStr();
         renderFund();
+        var fundTabBtn = document.querySelector('.tab-btn[data-tab="fund"]');
+        if (fundTabBtn) fundTabBtn.addEventListener("click", function () { autoCheckFund(); renderFund(); }); // 每次開基金分頁都再對一次獎
 
         $("fund-principal-save").addEventListener("click", function () {
           var v = parseFloat($("fund-principal").value);
